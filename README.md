@@ -11,8 +11,8 @@ Mews adds retrieval to [StreamingLLM](https://github.com/mit-han-lab/streaming-l
 The reported runs used Linux, Python 3.8, PyTorch 2.1.2 with CUDA 12.1, and NVIDIA RTX A6000 GPUs (48 GB). The reproduction script runs sequentially on one visible GPU. Allow roughly 16 GPU-hours based on the recorded runs, plus setup and downloads. Timing depends on the GPU and its load. The first run needs internet access for the model weights, tokenizer, embedding model, and Qasper data. Allow at least 20 GB of free disk space for the environment and downloads.
 
 ```bash
-git clone https://github.com/derekgchen/mews-submission.git
-cd mews-submission
+git clone https://github.com/derekgchen/mews.git
+cd mews
 python3.8 -m venv .venv
 source .venv/bin/activate
 python -m pip install torch==2.1.2 --index-url https://download.pytorch.org/whl/cu121
