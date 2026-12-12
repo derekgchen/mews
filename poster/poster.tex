@@ -1,0 +1,254 @@
+\documentclass[final]{beamer}
+\usepackage[size=custom,width=121.92,height=91.44,scale=1.36]{beamerposter}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{pgfplots}
+\usepackage{booktabs}
+\usepackage{ragged2e}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\pgfplotsset{compat=1.18}
+
+\definecolor{navy}{HTML}{12355B}
+\definecolor{blue}{HTML}{2374AB}
+\definecolor{cyan}{HTML}{39A9DB}
+\definecolor{orange}{HTML}{F28E2B}
+\definecolor{green}{HTML}{2A9D8F}
+\definecolor{ink}{HTML}{17212B}
+\definecolor{paper}{HTML}{F7F9FC}
+\definecolor{muted}{HTML}{E9EFF5}
+
+\setbeamercolor{background canvas}{bg=paper}
+\setbeamercolor{headline}{bg=navy,fg=white}
+\setbeamercolor{block title}{bg=navy,fg=white}
+\setbeamercolor{block body}{bg=white,fg=ink}
+\setbeamercolor{alerted text}{fg=orange}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{\color{blue}$\blacktriangleright$}
+\setbeamertemplate{itemize subitem}{\color{cyan}$\bullet$}
+\setlength{\leftmargini}{1.15em}
+\setlength{\leftmarginii}{1.0em}
+
+\newcommand{\metric}[2]{%
+  \begin{beamercolorbox}[rounded=true,sep=0.45em,center]{block title}%
+    {\fontsize{47}{50}\selectfont\bfseries #1}\par
+    {\fontsize{20}{23}\selectfont #2}
+  \end{beamercolorbox}}
+
+\title{Mews: Searchable Memory for Streaming Language Models}
+\author{Derek Chen \and Dora Zhou \and Heidi Zhang \and Kaitlyn Li \and Lawrence Long}
+\institute{Massachusetts Institute of Technology}
+
+\setbeamertemplate{headline}{
+  \begin{beamercolorbox}[wd=\paperwidth,ht=12.5cm,dp=1.2cm,leftskip=3.0cm,rightskip=3.0cm]{headline}
+    \vspace{0.45cm}
+    {\fontsize{45}{49}\selectfont\bfseries\inserttitle}\par\vspace{0.25cm}
+    {\fontsize{18}{22}\selectfont\insertauthor}\hfill
+    {\fontsize{18}{22}\selectfont Massachusetts Institute of Technology}\par
+  \end{beamercolorbox}
+}
+
+\begin{document}
+\begin{frame}[t]
+\vspace{1.0cm}
+\begin{columns}[t,totalwidth=\textwidth]
+
+% LEFT COLUMN
+\begin{column}{0.315\textwidth}
+\begin{block}{The problem}
+\justifying
+Always-on assistants need to process an unbounded stream. A conventional KV cache grows with every token. \textbf{StreamingLLM} bounds memory by retaining four attention-sink tokens and a recent window---but permanently forgets everything evicted.
+
+\vspace{0.5em}
+\begin{center}
+\begin{tikzpicture}[x=0.86cm,y=0.86cm, every node/.style={font=\fontsize{18}{20}\selectfont}]
+  \draw[rounded corners,fill=navy,draw=navy] (0,0) rectangle (1.2,1.1);
+  \node[white] at (0.6,0.55) {sink};
+  \draw[rounded corners,fill=blue!20,draw=blue] (1.35,0) rectangle (8.9,1.1);
+  \node at (5.1,0.55) {recent KV window};
+  \draw[->,very thick,orange] (1.25,1.45) -- (-0.3,1.45);
+  \node[orange,anchor=east] at (-0.35,1.45) {forgotten};
+\end{tikzpicture}
+\end{center}
+
+\textbf{Question:} Can evicted content become searchable long-term memory without giving up fixed-size streaming inference?
+\end{block}
+
+\begin{block}{Mews: retrieval inside the stream}
+\justifying
+Mews augments StreamingLLM with an external text memory:
+\begin{enumerate}
+  \item Decode evicted tokens into 256-token chunks.
+  \item Embed chunks with all-MiniLM-L6-v2 and store them externally.
+  \item Retrieve relevant chunks for each user question.
+  \item Insert their KV states between attention sinks and the recent window; remove them after answering.
+\end{enumerate}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.65cm, every node/.style={font=\fontsize{16}{18}\selectfont},
+box/.style={rounded corners,draw=navy,very thick,minimum height=1.15cm,align=center,fill=white},
+arr/.style={->,very thick,blue}]
+\node[box,fill=blue!12] (stream) {token\\stream};
+\node[box,right=of stream] (cache) {fixed KV\\cache};
+\node[box,below=of cache,fill=orange!15] (memory) {external memory\\text + vectors};
+\node[box,right=of cache,fill=green!15] (answer) {answer};
+\draw[arr] (stream)--(cache);
+\draw[arr] (cache)--node[right]{evict}(memory);
+\draw[arr] (memory.east)-|node[pos=.25,below]{retrieve}(answer.south);
+\draw[arr] (cache)--(answer);
+\end{tikzpicture}
+\end{center}
+
+GPU cache stays bounded: $S+R+W=C$. External memory grows cheaply as text and embeddings rather than KV states.
+\end{block}
+
+\begin{block}{Controlled recall: retrieval restores memory}
+\justifying
+We placed reservation facts among distractors and varied their distance from the question (200 examples/system; identical 16,004-token budgets).
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[
+ width=0.91\linewidth,height=10.5cm,
+ ybar,bar width=22pt,ymin=0,ymax=100,
+ ylabel={Accuracy (\%)},symbolic x coords={Streaming,Mews,RAG},xtick=data,
+ nodes near coords, nodes near coords align={vertical},
+ tick label style={font=\fontsize{16}{18}\selectfont},label style={font=\fontsize{17}{19}\selectfont},
+ every node near coord/.append style={font=\fontsize{16}{18}\selectfont},
+ axis line style={draw=ink}, ymajorgrids=true, grid style={muted}]
+\addplot[fill=blue!65,draw=blue] coordinates {(Streaming,39.5) (Mews,83.5) (RAG,60.5)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+Mews answered \textbf{167/200}, versus 79/200 for StreamingLLM and 121/200 for RAG. It found every evicted target (140/140); remaining errors were generation and look-alike selection failures.
+\end{block}
+\end{column}
+
+% CENTER COLUMN
+\begin{column}{0.35\textwidth}
+\begin{block}{At 16K, Mews beats RAG on accuracy and speed}
+\justifying
+With Vicuna-7B-16K, we evaluated 27 independent 30-turn conversations (810 questions) over roughly 28,500 streamed tokens. Every system had the same 16,004-token active budget. Mews reserved 4,096 tokens for retrieval; standard RAG rebuilt a fresh prompt each turn.
+
+\vspace{0.8em}
+\begin{columns}[T,totalwidth=\linewidth]
+\begin{column}{0.31\linewidth}\metric{2.35$\times$}{faster to first token}\end{column}
+\begin{column}{0.31\linewidth}\metric{1.75$\times$}{faster whole turn}\end{column}
+\begin{column}{0.31\linewidth}\metric{+14.0}{accuracy points}\end{column}
+\end{columns}
+
+\vspace{0.8em}
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[
+ width=0.95\linewidth,height=13cm,
+ ybar=4pt,bar width=25pt,ymin=0,ymax=40,
+ ylabel={Questions correct (\%)},symbolic x coords={Mews,RAG},xtick=data,
+ nodes near coords, nodes near coords align={vertical},
+ tick label style={font=\fontsize{18}{20}\selectfont},label style={font=\fontsize{18}{20}\selectfont},
+ every node near coord/.append style={font=\fontsize{18}{20}\selectfont\bfseries},
+ ymajorgrids=true,grid style={muted},axis line style={draw=ink}]
+\addplot[fill=green!80,draw=green] coordinates {(Mews,33.0) (RAG,19.0)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+
+Mews answered 267/810 correctly versus RAG's 154/810: difference $+14.0$ points (95\% CI $+4.2$ to $+23.2$; $p=0.010$, resampled by conversation). It reached the first answer token sooner on \textbf{810/810} questions and finished sooner on 808/810.
+\end{block}
+
+\begin{block}{Why did Mews win at 16K?}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,every node/.style={font=\fontsize{17}{20}\selectfont}]
+  \node[anchor=east] at (3.0,2.4) {Mews};
+  \node[anchor=east] at (3.0,0.7) {RAG};
+  \draw[rounded corners,fill=navy,draw=navy] (3.2,1.9) rectangle (3.5,2.9);
+  \draw[rounded corners,fill=orange!75,draw=orange] (3.55,1.9) rectangle (7.25,2.9);
+  \draw[rounded corners,fill=blue!28,draw=blue] (7.3,1.9) rectangle (17.6,2.9);
+  \node[white] at (3.35,2.4) {S};
+  \node at (5.4,2.4) {4K retrieved};
+  \node at (12.45,2.4) {12K recent stream};
+  \draw[rounded corners,fill=orange!75,draw=orange] (3.2,0.2) rectangle (17.6,1.2);
+  \node at (10.4,0.7) {re-read nearly 16K tokens every question};
+\end{tikzpicture}
+\end{center}
+
+Mews reads only the retrieved region for each question while retaining recent KV states. RAG repeatedly prefills a long, distractor-heavy prompt. At 16K, RAG often failed to use a fact even when retrieval placed it in the prompt (fact present in 78/90 questions in an initial subset).
+\end{block}
+
+\begin{block}{Unified 16K long-document QA}
+\justifying
+On 196 held-out questions from 57 joined-paper, semi-synthetic long Qasper contexts, Mews improved over StreamingLLM and was statistically tied with RAG.
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+System & LongBench F1 & vs. plain & Significance \\
+\midrule
+StreamingLLM & 10.1 & -- & -- \\
+Mews (4,096 retrieved) & \textbf{21.8} & +11.7 & $p<0.0001$ \\
+Standard RAG & 23.6 & +13.6 & $p<0.0001$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+Mews gained $+11.7$ F1 over StreamingLLM (95\% CI $+7.6$ to $+16.4$). Against RAG it was $-1.8$ (CI $-6.0$ to $+2.2$; $p=0.40$): no detectable difference. Mews was slower here because each question streamed a fresh 29K-token document.
+\end{block}
+\end{column}
+
+% RIGHT COLUMN
+\begin{column}{0.315\textwidth}
+\begin{block}{Evaluation design}
+\begin{itemize}
+  \item \textbf{Baselines:} plain StreamingLLM and standard RAG.
+  \item \textbf{Fair budget:} identical active-token capacity within each experiment.
+  \item \textbf{Controlled recall:} 200 synthetic questions with six look-alike facts.
+  \item \textbf{Long Qasper:} 196 held-out questions in joined-paper 28K+ token contexts.
+  \item \textbf{Persistent dialogue:} 27 conversations $\times$ 30 turns; paired execution on the same GPU.
+  \item \textbf{Statistics:} bootstrap confidence intervals and sign-flip tests resampled by paper or conversation.
+\end{itemize}
+\end{block}
+
+\begin{block}{What we learned}
+\begin{itemize}
+  \item Retrieval closes much of StreamingLLM's long-term recall gap while preserving a fixed KV-cache budget.
+  \item Mews beats RAG on controlled recall and persistent dialogue, but ties RAG on one-question-per-document Qasper.
+  \item Speed depends on reuse: Mews wins when questions share a stream, but is slower when each question starts a fresh document.
+  \item Retrieval is not enough: the model still confuses look-alike facts and fails follow-ups or in-view questions.
+\end{itemize}
+\end{block}
+
+\begin{block}{Next steps}
+\begin{itemize}
+  \item Test natural long-document benchmarks without joined-paper construction.
+  \item Prevent self-reinforcing errors by detecting and excluding uncertain model-generated content from the recent window.
+  \item Learn the retrieval/window allocation instead of fixing it at 4K retrieved + 12K recent.
+  \item Replace brute-force vector search with a scalable index, metadata filters, and memory consolidation.
+  \item Test stronger instruction-following models; absolute accuracy on the hard 16K task was 33\% for Mews versus 19\% for RAG.
+\end{itemize}
+\end{block}
+
+\begin{block}{Takeaway}
+\centering
+{\fontsize{32}{38}\selectfont\bfseries
+Mews makes evicted context searchable at fixed KV-cache size.}
+
+\vspace{0.65em}
+{\fontsize{24}{30}\selectfont
+It beats plain StreamingLLM across the final suite; against RAG, the winner depends on the workload.}
+
+\vspace{1.0em}
+{\fontsize{19}{23}\selectfont
+Code and experimental records:\par
+\href{https://github.com/derekgchen/mews}{github.com/derekgchen/mews}}
+\end{block}
+
+\begin{block}{References}
+{\fontsize{14}{17}\selectfont
+[1] Xiao et al. \emph{Efficient Streaming Language Models with Attention Sinks}. ICLR 2024.\quad
+[2] Lewis et al. \emph{Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks}. NeurIPS 2020.\quad
+[3] Dasigi et al. \emph{A Dataset of Information-Seeking Questions and Answers Anchored in Research Papers}. NAACL 2021.\quad
+[4] Bai et al. \emph{LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding}. ACL 2024.}
+\end{block}
+\end{column}
+
+\end{columns}
+\end{frame}
+\end{document}
