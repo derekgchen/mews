@@ -38,7 +38,8 @@ import time
 
 import torch
 
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from streaming_llm.utils import load  # noqa: E402
 from streaming_llm.enable_streaming_llm import enable_streaming_llm  # noqa: E402
 from streaming_llm.mews import Embedder, MemoryStore, StreamSession  # noqa: E402

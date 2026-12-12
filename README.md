@@ -11,12 +11,13 @@ Mews adds retrieval to [StreamingLLM](https://github.com/mit-han-lab/streaming-l
 The reported runs used Linux, Python 3.8, PyTorch 2.1.2 with CUDA 12.1, and NVIDIA RTX A6000 GPUs (48 GB). The reproduction script runs sequentially on one visible GPU. Allow roughly 16 GPU-hours based on the recorded runs, plus setup and downloads. Timing depends on the GPU and its load. The first run needs internet access for the model weights, tokenizer, embedding model, and Qasper data. Allow at least 20 GB of free disk space for the environment and downloads.
 
 ```bash
-git clone https://github.com/derekgchen/mews.git
-cd mews
+git clone https://github.com/derekgchen/mews-submission.git
+cd mews-submission
 python3.8 -m venv .venv
 source .venv/bin/activate
 python -m pip install torch==2.1.2 --index-url https://download.pytorch.org/whl/cu121
 python -m pip install -r requirements.txt
+python -m pip install -e .
 ```
 
 ### Run
@@ -45,6 +46,8 @@ This command uses the checked-in predictions and only needs Python 3.8 or later.
 - **Persistent dialogue** pairs Mews with RAG on 27 conversations and with StreamingLLM on 11 conversations. Each pair answers the same 30 questions on the same GPU.
 
 The suite uses greedy decoding with [Vicuna-7B-v1.5-16K](https://huggingface.co/lmsys/vicuna-7b-v1.5-16k) and a 16,004-token active budget. Mews reserves up to 4,096 tokens for retrieval, keeps four sink tokens, and uses [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) to embed 256-token text chunks. StreamingLLM retains sink and recent tokens. The RAG baseline rebuilds its prompt from retrieved and recent text for each question.
+
+The live Weather and Gmail-to-Calendar demonstrations shown on the poster used external API credentials and are not included in this reproducible benchmark repository.
 
 ## Code and credits
 

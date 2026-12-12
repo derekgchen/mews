@@ -18,7 +18,8 @@ case "$mode" in
 esac
 
 export CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES-0}
-if ! "$python_bin" -c 'import torch, transformers, accelerate, sentencepiece; assert torch.cuda.is_available(), "CUDA device unavailable"'; then
+export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
+if ! "$python_bin" -c 'import torch, transformers, accelerate, sentencepiece, streaming_llm; assert torch.cuda.is_available(), "CUDA device unavailable"'; then
     echo "See README.md for the Python environment and CUDA requirements." >&2
     exit 1
 fi
